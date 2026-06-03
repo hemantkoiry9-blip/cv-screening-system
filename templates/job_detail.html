@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} – RecruitIQ{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <a href="/jobs" class="breadcrumb">← Back to Jobs</a>
+    <h1 class="page-title">{{ job.title }}</h1>
+    <p class="page-sub">Posted {{ job.created_at[:10] }} &nbsp;·&nbsp; {{ results|length }} candidate(s) screened</p>
+  </div>
+</div>
+
+<div class="detail-layout">
+  <!-- Left: Job Info + Upload -->
+  <div class="detail-sidebar">
+    <div class="card">
+      <h3 class="card-title">Job Description</h3>
+      <p class="card-body">{{ job.description }}</p>
+    </div>
+
+    {% if job.requirements %}
+    <div class="card">
+      <h3 class="card-title">Required Skills</h3>
+      <div class="skill-tags">
+        {% for skill in job.requirements.split(',') %}
+        <span class="skill-tag skill-tag--required">{{ skill.strip() }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if job.skills %}
+    <div class="card">
+      <h3 class="card-title">Preferred Skills</h3>
+      <div class="skill-tags">
+        {% for skill in job.skills.split(',') %}
+        <span class="skill-tag">{{ skill.strip() }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Upload Panel -->
+    <div class="card upload-card">
+      <h3 class="card-title">Screen New Resumes</h3>
+      <div class="dropzone" id="dropzone">
+        <div class="drop-icon">📄</div>
+        <p>Drag & drop resumes here</p>
+        <p class="drop-hint">PDF, DOCX, or TXT — multiple files supported</p>
+        <input type="file" id="resumeInput" accept=".pdf,.docx,.txt" multiple hidden/>
+        <button class="btn-secondary" onclick="document.getElementById('resumeInput').click()">Browse Files</button>
+      </div>
+      <div id="file-list" class="file-list hidden"></div>
+      <div id="upload-error" class="form-error hidden"></div>
+      <button class="btn-primary btn-full" id="screen-btn" onclick="screenResumes()" disabled>
+        <span id="screen-text">Screen Resumes</span>
+        <span id="screen-loader" class="hidden">Screening… please wait</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Right: Results -->
+  <div class="detail-main">
+    <div id="live-results"></div>
+
+    {% if results %}
+    <h2 class="section-title" style="margin-bottom:1.25rem">Previous Screenings</h2>
+    <div class="results-list" id="results-list">
+      {% for r in results %}
+      {% set score = r.score %}
+      <div class="result-card {% if score >= 80 %}result-strong{% elif score >= 60 %}result-good{% elif score >= 40 %}result-mid{% else %}result-weak{% endif %}">
+        <div class="result-top">
+          <div>
+            <h3 class="result-name">{{ r.name }}</h3>
+            {% if r.email %}<p class="result-email">{{ r.email }}</p>{% endif %}
+          </div>
+          <div class="result-score-wrap">
+            <div class="result-score">{{ score|round|int }}%</div>
+            <div class="score-label {% if score >= 80 %}label-green{% elif score >= 60 %}label-blue{% elif score >= 40 %}label-yellow{% else %}label-red{% endif %}">
+              {% if score >= 80 %}Strong Match{% elif score >= 60 %}Good Match{% elif score >= 40 %}Partial Match{% else %}Weak Match{% endif %}
+            </div>
+          </div>
+        </div>
+        <div class="score-bar-wrap">
+          <div class="score-bar">
+            <div class="score-fill" style="width:{{ score }}%"></div>
+          </div>
+        </div>
+        <p class="result-summary">{{ r.summary }}</p>
+        {% set matched = r.matched_skills %}
+        {% if matched and matched != '[]' %}
+        <div class="result-skills">
+          <span class="skills-label">Matched:</span>
+          {% for skill in matched[1:-1].replace('"','').split(',') %}
+          {% if skill.strip() %}
+          <span class="skill-tag skill-tag--match">{{ skill.strip() }}</span>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+        {% set missing = r.missing_skills %}
+        {% if missing and missing != '[]' %}
+        <div class="result-skills">
+          <span class="skills-label skills-label--miss">Missing:</span>
+          {% for skill in missing[1:-1].replace('"','').split(',') %}
+          {% if skill.strip() %}
+          <span class="skill-tag skill-tag--miss">{{ skill.strip() }}</span>
+          {% endif %}
+          {% endfor %}
+        </div>
+        {% endif %}
+        <p class="result-date">Screened {{ r.screened_at[:10] }}</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state" id="empty-results">
+      <div class="empty-icon">🔍</div>
+      <h3>No results yet</h3>
+      <p>Upload resumes on the left to start screening candidates.</p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+const jobId = {{ job.id }};
+const dropzone = document.getElementById('dropzone');
+const input    = document.getElementById('resumeInput');
+let selectedFiles = [];
+
+// Drag & drop
+dropzone.addEventListener('dragover',  e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', ()  => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('drag-over');
+  handleFiles([...e.dataTransfer.files]);
+});
+input.addEventListener('change', () => handleFiles([...input.files]));
+
+function handleFiles(files) {
+  selectedFiles = files.filter(f => /\.(pdf|docx|txt)$/i.test(f.name));
+  const listEl = document.getElementById('file-list');
+  if (!selectedFiles.length) { listEl.classList.add('hidden'); return; }
+  listEl.innerHTML = selectedFiles.map(f =>
+    `<div class="file-item"><span class="file-icon">📄</span>${f.name} <small>(${(f.size/1024).toFixed(1)} KB)</small></div>`
+  ).join('');
+  listEl.classList.remove('hidden');
+  document.getElementById('screen-btn').disabled = false;
+}
+
+async function screenResumes() {
+  if (!selectedFiles.length) return;
+  const btn = document.getElementById('screen-btn');
+  document.getElementById('screen-text').classList.add('hidden');
+  document.getElementById('screen-loader').classList.remove('hidden');
+  btn.disabled = true;
+  document.getElementById('upload-error').classList.add('hidden');
+
+  const fd = new FormData();
+  selectedFiles.forEach(f => fd.append('resumes', f));
+
+  try {
+    const res  = await fetch(`/job/${jobId}/screen`, { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.success) {
+      renderLiveResults(data.results);
+      document.getElementById('empty-results') && document.getElementById('empty-results').remove();
+    } else {
+      showError(data.error || 'Screening failed.');
+    }
+  } catch(e) { showError('Network error.'); }
+
+  document.getElementById('screen-text').classList.remove('hidden');
+  document.getElementById('screen-loader').classList.add('hidden');
+  btn.disabled = false;
+}
+
+function showError(msg) {
+  const el = document.getElementById('upload-error');
+  el.textContent = msg; el.classList.remove('hidden');
+}
+
+function renderLiveResults(results) {
+  const container = document.getElementById('live-results');
+  const colorMap = { 'Strong Match':'label-green','Good Match':'label-blue','Partial Match':'label-yellow','Weak Match':'label-red' };
+  const classMap = { 'Strong Match':'result-strong','Good Match':'result-good','Partial Match':'result-mid','Weak Match':'result-weak' };
+  let html = `<h2 class="section-title" style="margin-bottom:1.25rem">Screening Results (${results.length} resumes)</h2>`;
+  results.forEach(r => {
+    const label = r.recommendation?.label || 'Match';
+    html += `
+    <div class="result-card ${classMap[label]||'result-mid'}" style="animation:fadeIn .4s ease both">
+      <div class="result-top">
+        <div>
+          <h3 class="result-name">${r.name}</h3>
+          ${r.filename !== r.name ? `<p class="result-email">${r.filename}</p>` : ''}
+        </div>
+        <div class="result-score-wrap">
+          <div class="result-score">${Math.round(r.score)}%</div>
+          <div class="score-label ${colorMap[label]||'label-blue'}">${label}</div>
+        </div>
+      </div>
+      <div class="score-bar-wrap">
+        <div class="score-bar"><div class="score-fill" style="width:${r.score}%"></div></div>
+      </div>
+      <p class="result-summary">${r.summary}</p>
+      ${r.matched_skills.length ? `<div class="result-skills"><span class="skills-label">Matched:</span>${r.matched_skills.map(s=>`<span class="skill-tag skill-tag--match">${s}</span>`).join('')}</div>` : ''}
+      ${r.missing_skills.length ? `<div class="result-skills"><span class="skills-label skills-label--miss">Missing:</span>${r.missing_skills.slice(0,6).map(s=>`<span class="skill-tag skill-tag--miss">${s}</span>`).join('')}</div>` : ''}
+    </div>`;
+  });
+  container.innerHTML = html;
+  container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+</script>
+{% endblock %}

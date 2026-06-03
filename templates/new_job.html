@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}New Job – RecruitIQ{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Create Job Posting</h1>
+    <p class="page-sub">Define the role to start screening candidates.</p>
+  </div>
+</div>
+
+<div class="form-layout">
+  <div class="form-card">
+    <div class="form-group">
+      <label class="form-label">Job Title <span class="req">*</span></label>
+      <input type="text" id="title" class="form-input" placeholder="e.g. Senior Python Developer"/>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Job Description <span class="req">*</span></label>
+      <textarea id="description" class="form-textarea" rows="5"
+        placeholder="Describe the role, responsibilities, and what you're looking for…"></textarea>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Required Skills</label>
+      <input type="text" id="requirements" class="form-input"
+        placeholder="e.g. Python, Django, REST API, PostgreSQL (comma-separated)"/>
+      <p class="form-hint">These are mandatory skills. They carry more weight in scoring.</p>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Preferred Skills</label>
+      <input type="text" id="skills" class="form-input"
+        placeholder="e.g. Docker, AWS, Redis, React (comma-separated)"/>
+      <p class="form-hint">Nice-to-have skills that boost the score.</p>
+    </div>
+
+    <div id="form-error" class="form-error hidden"></div>
+
+    <div class="form-actions">
+      <a href="/jobs" class="btn-secondary">Cancel</a>
+      <button class="btn-primary" id="submit-btn" onclick="submitJob()">
+        <span id="btn-text">Create Job Posting</span>
+        <span id="btn-loader" class="hidden">Saving…</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="form-tips">
+    <h3 class="tips-title">💡 Tips for Better Screening</h3>
+    <ul class="tips-list">
+      <li>Be specific with required skills — they drive 50% of the score.</li>
+      <li>List technologies using common names (e.g. "React" not "ReactJS").</li>
+      <li>Include years of experience in the description.</li>
+      <li>Separate skills with commas for accurate extraction.</li>
+      <li>A detailed job description improves keyword matching.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+async function submitJob() {
+  const title = document.getElementById('title').value.trim();
+  const description = document.getElementById('description').value.trim();
+  const requirements = document.getElementById('requirements').value.trim();
+  const skills = document.getElementById('skills').value.trim();
+  const errEl = document.getElementById('form-error');
+
+  if (!title || !description) {
+    errEl.textContent = 'Title and description are required.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+  errEl.classList.add('hidden');
+  document.getElementById('btn-text').classList.add('hidden');
+  document.getElementById('btn-loader').classList.remove('hidden');
+  document.getElementById('submit-btn').disabled = true;
+
+  try {
+    const res = await fetch('/job/new', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, description, requirements, skills })
+    });
+    const data = await res.json();
+    if (data.success) {
+      window.location.href = `/job/${data.job_id}`;
+    } else {
+      errEl.textContent = data.error || 'Something went wrong.';
+      errEl.classList.remove('hidden');
+    }
+  } catch(e) {
+    errEl.textContent = 'Network error. Please try again.';
+    errEl.classList.remove('hidden');
+  }
+  document.getElementById('btn-text').classList.remove('hidden');
+  document.getElementById('btn-loader').classList.add('hidden');
+  document.getElementById('submit-btn').disabled = false;
+}
+</script>
+{% endblock %}

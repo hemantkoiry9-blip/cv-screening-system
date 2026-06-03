@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – RecruitIQ{% endblock %}
+{% block content %}
+
+<section class="hero">
+  <div class="hero-text">
+    <h1 class="hero-title">Smart <em>CV Screening</em><br/>for Modern Teams</h1>
+    <p class="hero-sub">Upload resumes, define job requirements, and let AI rank candidates by relevance — instantly.</p>
+    <a href="/job/new" class="btn-primary">Create Job Posting →</a>
+  </div>
+  <div class="hero-art">
+    <div class="art-card art-card--1">
+      <div class="art-score">94%</div>
+      <div class="art-label">Match Score</div>
+      <div class="art-bar"><div class="art-fill" style="width:94%"></div></div>
+    </div>
+    <div class="art-card art-card--2">
+      <div class="art-score">67%</div>
+      <div class="art-label">Match Score</div>
+      <div class="art-bar"><div class="art-fill" style="width:67%"></div></div>
+    </div>
+    <div class="art-card art-card--3">
+      <div class="art-score">41%</div>
+      <div class="art-label">Match Score</div>
+      <div class="art-bar"><div class="art-fill" style="width:41%"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="stats-row" id="stats">
+  <div class="stat-card">
+    <div class="stat-num" id="stat-jobs">–</div>
+    <div class="stat-label">Active Jobs</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="stat-candidates">–</div>
+    <div class="stat-label">Candidates Screened</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="stat-screenings">–</div>
+    <div class="stat-label">Total Screenings</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-num" id="stat-avg">–</div>
+    <div class="stat-label">Avg Match Score</div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-header">
+    <h2 class="section-title">Recent Job Postings</h2>
+    <a href="/jobs" class="link-all">View all →</a>
+  </div>
+  {% if jobs %}
+  <div class="jobs-grid">
+    {% for job in jobs[:6] %}
+    <a href="/job/{{ job.id }}" class="job-card">
+      <div class="job-card-top">
+        <h3 class="job-title">{{ job.title }}</h3>
+        <span class="job-badge">{{ job.candidate_count }} screened</span>
+      </div>
+      <p class="job-desc">{{ job.description[:120] }}{% if job.description|length > 120 %}…{% endif %}</p>
+      <div class="job-meta">
+        <span class="job-date">{{ job.created_at[:10] }}</span>
+        <span class="job-arrow">→</span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <div class="empty-icon">📋</div>
+    <p>No job postings yet. <a href="/job/new">Create your first one.</a></p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="how-it-works">
+  <h2 class="section-title centered">How It Works</h2>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">01</div>
+      <h3>Post a Job</h3>
+      <p>Define the role, required skills, and key qualifications.</p>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <h3>Upload Resumes</h3>
+      <p>Bulk-upload PDF, DOCX, or TXT resumes for screening.</p>
+    </div>
+    <div class="step-arrow">→</div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <h3>Get Rankings</h3>
+      <p>Candidates are scored and ranked by relevance automatically.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+fetch('/api/stats').then(r=>r.json()).then(d=>{
+  document.getElementById('stat-jobs').textContent = d.total_jobs;
+  document.getElementById('stat-candidates').textContent = d.total_candidates;
+  document.getElementById('stat-screenings').textContent = d.total_screenings;
+  document.getElementById('stat-avg').textContent = d.avg_score + '%';
+});
+</script>
+{% endblock %}

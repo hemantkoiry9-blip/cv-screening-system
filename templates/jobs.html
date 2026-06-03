@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}All Jobs – RecruitIQ{% endblock %}
+{% block content %}
+
+<div class="page-header">
+  <div>
+    <h1 class="page-title">Job Postings</h1>
+    <p class="page-sub">Manage your open positions and screen candidates.</p>
+  </div>
+  <a href="/job/new" class="btn-primary">+ New Job</a>
+</div>
+
+{% if jobs %}
+<div class="jobs-list">
+  {% for job in jobs %}
+  <div class="job-row" id="job-{{ job.id }}">
+    <div class="job-row-main">
+      <div>
+        <h3 class="job-row-title"><a href="/job/{{ job.id }}">{{ job.title }}</a></h3>
+        <p class="job-row-desc">{{ job.description[:160] }}{% if job.description|length > 160 %}…{% endif %}</p>
+        {% if job.skills %}
+        <div class="skill-tags">
+          {% for skill in job.skills.split(',')[:6] %}
+          <span class="skill-tag">{{ skill.strip() }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      <div class="job-row-meta">
+        <div class="meta-stat">
+          <span class="meta-num">{{ job.candidate_count }}</span>
+          <span class="meta-label">screened</span>
+        </div>
+        <span class="meta-date">{{ job.created_at[:10] }}</span>
+        <div class="job-actions">
+          <a href="/job/{{ job.id }}" class="btn-sm btn-primary">View</a>
+          <button class="btn-sm btn-danger" onclick="deleteJob({{ job.id }})">Delete</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+  <div class="empty-icon">🗂️</div>
+  <h3>No jobs yet</h3>
+  <p>Create your first job posting to start screening candidates.</p>
+  <a href="/job/new" class="btn-primary" style="margin-top:1rem">Create Job Posting</a>
+</div>
+{% endif %}
+
+<script>
+async function deleteJob(id) {
+  if (!confirm('Delete this job and all its screening results?')) return;
+  const res = await fetch(`/job/${id}/delete`, { method: 'POST' });
+  if ((await res.json()).success) {
+    document.getElementById(`job-${id}`).remove();
+  }
+}
+</script>
+{% endblock %}
